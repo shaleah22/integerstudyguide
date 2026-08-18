@@ -1,0 +1,1891 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Integer Operations — Infinite Arcade Drill</title>
+<style>
+:root{
+  --ink:#172029;
+  --ink-soft:#5b6a76;
+  --ink-faint:#95a3ad;
+  --paper:#fcfcf9;
+  --rule:#dde5ea;
+  --mark:#ffd75e;
+  --mark-deep:#f2b93c;
+  --right:#157f5b;
+  --wrong:#c0392b;
+  --pen:#2b5fb8;
+  --shadow:0 1px 0 rgba(23,32,41,.05), 0 14px 40px -22px rgba(23,32,41,.35);
+}
+
+/* Theme: Dark Mode */
+body.theme-dark {
+  --ink:#eef1f2; --ink-soft:#95a3ad; --ink-faint:#5b6a76;
+  --paper:#172029; --rule:#2a3642; --mark:#8a6a1c; --mark-deep:#d49924;
+  --right:#22a075; --wrong:#d9534f; --pen:#6495ed;
+}
+
+/* Theme: Neon Hacker */
+body.theme-neon {
+  --ink:#66fcf1; --ink-soft:#45a29e; --ink-faint:#1f2833;
+  --paper:#0b0c10; --rule:#1f2833; --mark:#c5c6c7; --mark-deep:#ff0055;
+  --right:#66fcf1; --wrong:#ff0055; --pen:#66fcf1;
+  --shadow:0 0 15px rgba(102,252,241,.2);
+}
+
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--paper); color:var(--ink);
+  font-family: Tahoma, Verdana, Segoe, sans-serif;
+  min-height:100vh; padding:20px clamp(16px,4vw,40px) 60px;
+  transition: background 0.4s, color 0.4s;
+}
+.sheet{width:100%}
+
+/* ---- masthead ---- */
+header{
+  display:flex;align-items:flex-end;justify-content:space-between;
+  gap:16px;flex-wrap:wrap; border-bottom:2px solid var(--ink);
+  padding-bottom:12px;margin-bottom:12px;
+}
+h1{ font-size:clamp(1.8rem,4vw,2.5rem); font-weight:700; letter-spacing:-.02em;margin:0;line-height:1; color:var(--ink); }
+
+.meta{
+  display:flex;gap:14px 22px;align-items:flex-end; flex-wrap:wrap;
+  font-size:.72rem;text-transform:uppercase;letter-spacing:.08em; color:var(--ink-soft);
+}
+/* Each stat is a label stacked over its value. Buttons stay plain flex items. */
+.meta > div{display:flex;flex-direction:column;gap:5px;line-height:1.1;white-space:nowrap}
+.meta b{
+  display:flex;align-items:center;gap:8px;
+  font-size:1.35rem;letter-spacing:-.01em;color:var(--ink);font-weight:700;margin:0;
+}
+
+/* ---- prompt ---- */
+.prompt{ font-size:.9rem;text-transform:uppercase;letter-spacing:.12em; color:var(--ink-faint);margin:20px 0 8px; }
+
+/* ---- the worked stack ---- */
+.stack{
+  border-left:2px solid var(--rule); padding:12px 0 12px clamp(16px,3vw,30px);
+  margin:0 0 12px; display:flex;flex-direction:column;gap:clamp(20px,3vw,32px);
+}
+.line{
+  position:relative;z-index:0; font-size:clamp(1.2rem,3.5vw,1.8rem); line-height:1.3;
+  white-space:nowrap; overflow-x:auto;overflow-y:hidden; scrollbar-width:none; padding:2px 2px 2px 0;
+}
+.line::-webkit-scrollbar{display:none}
+.line::before{
+  content:'';position:absolute;left:calc(-1 * clamp(16px,3vw,30px) - 5px);top:.62em;
+  width:9px;height:9px;border-radius:50%;background:var(--rule);
+}
+.line.done{color:var(--ink-faint)}
+.line.done::before{background:var(--rule)}
+.line.active::before{background:var(--mark-deep);box-shadow:0 0 0 4px rgba(242,185,60,.22)}
+.line.final{ font-size:clamp(1.6rem,5vw,2.5rem);font-weight:700;color:var(--ink); }
+.line.final::before{background:var(--right);box-shadow:0 0 0 4px rgba(21,127,91,.18)}
+
+/* fractions & hl */
+.hl{position:relative;padding:0 .2em;white-space:nowrap}
+.hl::before{
+  content:'';position:absolute;inset:-.16em -.2em -.12em;z-index:-1;
+  background:var(--mark); border-radius:.5em .8em .45em .7em / .9em .5em .8em .55em;
+  transform:rotate(-.6deg); transform-origin:left center; animation:swipe .26s cubic-bezier(.4,0,.2,1);
+}
+@keyframes swipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+.hl.tall{display:inline-flex;align-items:center;gap:.22em;vertical-align:middle}
+.hl.tall::before{inset:-.14em -.2em;border-radius:.55em .8em .5em .7em / .45em .3em .4em .28em}
+.done .hl::before{background:var(--rule);animation:none;opacity:0.5}
+
+.frac{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 .3em}
+.numer{display:inline-flex;justify-content:center;border-bottom:2px solid currentColor;padding:0 .3em 2px}
+.denom{display:inline-flex;justify-content:center;padding:2px .3em 0}
+
+/* ---- answer row ---- */
+.answer{ display:flex;align-items:center;gap:18px;flex-wrap:wrap; margin-top:28px;padding-top:22px;border-top:2px solid var(--rule); }
+input[type=text], input[type=number]{
+  font-family: Tahoma, Verdana, Segoe, sans-serif; font-size:1.8rem;font-weight:700;
+  width:180px;padding:12px 16px;text-align:center; color:var(--pen);background:transparent;
+  border:2px solid var(--rule);border-bottom-width:4px;border-radius:8px;
+  outline:none;transition:border-color .14s,box-shadow .14s,background .4s;
+}
+input[type=text]:focus, input[type=number]:focus{border-color:var(--pen);box-shadow:0 0 0 4px rgba(43,95,184,.12)}
+input.ok{border-color:var(--right);box-shadow:0 0 0 4px rgba(21,127,91,.13)}
+input.no{border-color:var(--wrong);box-shadow:0 0 0 4px rgba(192,57,43,.11);animation:nudge .28s}
+@keyframes nudge{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.feedback{ flex:1 1 280px;min-height:1.5em;font-size:1.15rem;line-height:1.4;color:var(--ink-soft); }
+.feedback.err{color:var(--wrong)} .feedback.win{color:var(--right);font-weight:700}
+
+/* ============================================================
+   Scoring & Arcade Juice Layer
+   ============================================================ */
+.title-wrap{display:flex;flex-direction:column;gap:4px}
+.rank{ font-size:.75rem;text-transform:uppercase;letter-spacing:.14em; color:var(--ink-soft);font-weight:700; }
+.meta .num{transition:transform .18s cubic-bezier(.34,1.56,.64,1); transform-origin:left center}
+.meta .num.pop{transform:scale(1.18)}
+
+/* Combo & Multiplier Scaling up to 10x */
+.combo{
+  display:inline-block;padding:1px 7px; font-size:.95rem;font-weight:700;letter-spacing:0;
+  color:var(--ink);background:var(--mark); border-radius:.5em .8em .45em .7em / .9em .5em .8em .55em;
+  transform:rotate(-1.2deg);opacity:0;transition:opacity .18s, box-shadow .3s, transform .3s;
+}
+.combo.on{opacity:1;animation:swipe .26s cubic-bezier(.4,0,.2,1)}
+.combo.max{
+  background:var(--mark-deep); box-shadow:0 0 10px var(--mark-deep);
+  animation:pulseCombo .4s ease-out 3;
+}
+@keyframes pulseCombo {
+  from { box-shadow: 0 0 6px var(--mark-deep); transform: scale(1) rotate(-1.2deg); }
+  50%  { box-shadow: 0 0 20px var(--mark-deep); transform: scale(1.18) rotate(-3deg); }
+  to   { box-shadow: 0 0 10px var(--mark-deep); transform: scale(1) rotate(-1.2deg); }
+}
+
+/* Boss Mode & Hyper Frenzy */
+body.boss-mode { background: rgba(192, 57, 43, 0.04); }
+body.frenzy { background: rgba(255, 0, 85, 0.06); }
+body.frenzy .speedbar span { background: var(--wrong); animation-duration: 3s !important; }
+
+.boss-flag {
+  display:none;align-items:center;gap:8px;margin:14px 0 -6px; font-size:.85rem;text-transform:uppercase;letter-spacing:.14em;font-weight:700; color:var(--wrong);
+}
+.boss-flag.on { display:flex; animation: pulseBoss 0.5s infinite alternate; }
+@keyframes pulseBoss { from { opacity: 0.6; } to { opacity: 1; } }
+.boss-flag::before { content:'\26A0'; font-size:1rem; }
+
+/* Level Progress */
+.levelbar{ height:6px;background:var(--rule);border-radius:99px;overflow:hidden; margin:0 0 4px; }
+.levelbar span{
+  display:block;height:100%;width:0; background:linear-gradient(90deg,var(--mark),var(--mark-deep));
+  border-radius:99px;transition:width .45s cubic-bezier(.2,.7,.3,1)
+}
+.levelnote{ display:flex;justify-content:space-between; font-size:.72rem;text-transform:uppercase;letter-spacing:.1em; color:var(--ink-faint);margin-bottom:6px }
+
+/* Speedbar Fuse */
+.speedbar{ height:6px;width:180px;background:var(--rule); border-radius:99px;overflow:hidden;margin:8px 0 0;opacity:0;transition:opacity .2s }
+.speedbar.run{opacity:1}
+.speedbar span{display:block;height:100%;width:100%;background:var(--mark-deep);border-radius:99px}
+.speedbar.run span{animation:drain 6s linear forwards}
+@keyframes drain{
+  0% { width:100%; background:var(--right); }
+  40% { background:var(--mark-deep); }
+  75% { background:var(--wrong); }
+  100% { width:0; background:var(--wrong); }
+}
+
+/* Toasts */
+.toasts{ position:fixed;right:clamp(12px,4vw,32px);bottom:24px;z-index:50; display:flex;flex-direction:column-reverse;gap:8px;pointer-events:none; align-items:flex-end; }
+.toast{
+  padding:8px 14px;border-radius:8px;background:var(--ink);color:var(--paper);
+  font-size:.95rem;font-weight:700;letter-spacing:.01em; box-shadow:var(--shadow);animation:rise .3s cubic-bezier(.34,1.4,.64,1);
+}
+.toast.gold{background:var(--mark-deep);color:var(--ink); box-shadow: 0 0 12px rgba(242,185,60,.5);}
+.toast.up{background:var(--right);color:#fff}
+.toast.lose{background:var(--wrong);color:#fff}
+.toast.out{opacity:0;transform:translateY(-6px);transition:opacity .35s,transform .35s}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+/* Screen Shake */
+@keyframes shakeDrill {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-10px) rotate(-1deg); }
+  40% { transform: translateX(10px) rotate(1deg); }
+  60% { transform: translateX(-6px); }
+  80% { transform: translateX(6px); }
+}
+.shake { animation: shakeDrill 0.4s cubic-bezier(.36,.07,.19,.97) both; }
+
+/* Particles */
+.particle { position:fixed; border-radius:50%; pointer-events:none; z-index:100; animation: popPart 1s ease-out forwards; }
+@keyframes popPart {
+  0% { transform: translate(-50%, -50%) scale(1); opacity:1; }
+  100% { transform: translate(var(--tx), var(--ty)) scale(0); opacity:0; }
+}
+
+/* Badges & Bounties */
+.badges { display:flex; gap:8px; margin-top:12px; min-height: 24px; flex-wrap: wrap; }
+.badge {
+  font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
+  background: var(--rule); color: var(--ink-soft); padding: 4px 8px; border-radius: 4px;
+  opacity: 0.4; transition: all 0.3s;
+}
+.badge.earned { opacity: 1; background: var(--mark-deep); color: var(--ink); box-shadow: 0 0 8px rgba(242,185,60,.4); transform: translateY(-2px); }
+
+.bounty-card { background: var(--rule); border-radius:6px; padding:6px 12px; font-size:0.75rem; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:var(--ink-soft); margin-top:8px; display:inline-block; }
+.bounty-card span { color: var(--mark-deep); }
+
+/* Buttons */
+.ghost-btn{ font-family:inherit;background:none;border:2px solid var(--rule); color:var(--ink-soft);border-radius:6px;padding:7px 12px; font-size:.78rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em; cursor:pointer;transition:all .14s }
+.ghost-btn:hover{border-color:var(--ink-soft);color:var(--ink)}
+.theme-btn { border-color: var(--mark-deep); color: var(--mark-deep); display: none; }
+.theme-btn.unlocked { display: inline-block; }
+
+.records{ margin-top:18px;font-size:.8rem;color:var(--ink-faint); text-transform:uppercase;letter-spacing:.1em; line-height: 1.6; }
+.records b{color:var(--ink-soft)}
+.daily-streak { color: var(--right); font-weight: 700; }
+
+.submit-card { display:none; margin-top:28px; padding:28px; border:2px solid var(--right); border-radius:10px; background:var(--paper); box-shadow:var(--shadow); }
+.submit-card h2 { margin:0 0 12px 0; font-size:1.5rem; color:var(--right); }
+.submit-card input[type=text], .submit-card input[type=number] { width:100%; max-width:450px; text-align:left; font-size:1.2rem; padding:10px 14px; }
+.submit-btn { background:var(--right); color:#fff; border:none; padding:14px; font-size:1.1rem; font-weight:700; border-radius:6px; cursor:pointer; transition:background .14s; }
+
+/* Golden */
+.goldflag{ display:none;align-items:center;gap:8px;margin:14px 0 -6px; font-size:.8rem;text-transform:uppercase;letter-spacing:.12em;font-weight:700; color:var(--mark-deep) }
+.goldflag.on{display:flex}
+.goldflag::before{ content:'';width:10px;height:10px;border-radius:50%; background:var(--mark-deep);box-shadow:0 0 0 5px rgba(242,185,60,.25) }
+
+/* Flash */
+.flash{ position:fixed;inset:0;z-index:60;pointer-events:none; display:flex;align-items:center;justify-content:center; background:rgba(0,0,0,.05);opacity:0 }
+.flash.on{animation:flash 1.15s ease-out}
+.flash b{ font-size:clamp(2rem,7vw,3.6rem);letter-spacing:-.03em;color:var(--ink); text-align:center;line-height:1.05; text-shadow: 0 4px 20px var(--paper); }
+.flash i{display:block;font-style:normal;font-size:.9rem;letter-spacing:.16em; text-transform:uppercase;color:var(--mark-deep);margin-bottom:8px}
+@keyframes flash{ 0%{opacity:0;transform:scale(.96)} 18%{opacity:1;transform:none} 72%{opacity:1} 100%{opacity:0} }
+
+/* ---- Streak shields ---- */
+.shields{display:inline-flex;gap:4px;vertical-align:middle}
+.shield{
+  width:11px;height:13px;background:var(--ink-faint);opacity:.25;
+  clip-path:polygon(50% 0,100% 22%,100% 62%,50% 100%,0 62%,0 22%);
+  transition:opacity .2s, background .2s, transform .2s;
+}
+.shield.live{opacity:1;background:var(--pen)}
+.shield.spend{animation:shieldPop .5s ease-out}
+@keyframes shieldPop{
+  0%{transform:scale(1)} 35%{transform:scale(1.9);background:var(--right)} 100%{transform:scale(1);opacity:.25}
+}
+
+/* ---- Hint ---- */
+.hint-row{display:flex;align-items:center;gap:12px;margin-top:14px;flex-wrap:wrap}
+.hint-btn{
+  font-family:inherit;background:none;border:2px dashed var(--rule);color:var(--ink-faint);
+  border-radius:6px;padding:6px 12px;font-size:.72rem;font-weight:700;
+  text-transform:uppercase;letter-spacing:.08em;cursor:pointer;transition:all .14s
+}
+.hint-btn:hover:not(:disabled){border-color:var(--pen);color:var(--pen)}
+.hint-btn:disabled{opacity:.35;cursor:default}
+.hint-text{
+  font-size:.9rem;color:var(--ink-soft);line-height:1.4;flex:1 1 260px;min-height:1.2em
+}
+.hint-text b{color:var(--pen)}
+
+/* ---- Pace vs personal best ---- */
+.pace{
+  font-size:.72rem;text-transform:uppercase;letter-spacing:.1em;font-weight:700;
+  color:var(--ink-faint);margin-top:6px;min-height:1.1em;transition:color .3s
+}
+.pace.ahead{color:var(--right)}
+.pace.behind{color:var(--ink-soft)}
+
+/* ---- Next unlock teaser ---- */
+.nextup{
+  font-size:.72rem;text-transform:uppercase;letter-spacing:.1em;
+  color:var(--ink-faint);margin-top:10px
+}
+.nextup b{color:var(--mark-deep)}
+
+/* ---- Run recap on submit card ---- */
+.recap{display:flex;gap:24px;flex-wrap:wrap;margin:16px 0 20px;padding:14px 0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.recap div{font-size:.72rem;text-transform:uppercase;letter-spacing:.1em;color:var(--ink-faint)}
+.recap b{display:block;font-size:1.5rem;letter-spacing:-.01em;color:var(--ink);margin-top:3px}
+.recap b.pb{color:var(--mark-deep)}
+
+
+/* ---- Wager ---- */
+.wager{
+  display:none;align-items:center;gap:14px;flex-wrap:wrap;
+  margin:16px 0 -4px;padding:14px 16px;
+  border:2px dashed var(--mark-deep);border-radius:10px;
+  background:rgba(242,185,60,.07)
+}
+.wager.on{display:flex;animation:rise .25s cubic-bezier(.34,1.4,.64,1)}
+.wager p{margin:0;font-size:1rem;font-weight:700;color:var(--ink);flex:1 1 260px;line-height:1.4}
+.wager p b{color:var(--mark-deep)}
+.wager small{display:block;font-weight:400;font-size:.8rem;color:var(--ink-soft);margin-top:3px;letter-spacing:0;text-transform:none}
+.wager-btn{
+  font-family:inherit;border:2px solid var(--mark-deep);background:var(--mark-deep);color:var(--ink);
+  border-radius:6px;padding:9px 16px;font-size:.8rem;font-weight:700;
+  text-transform:uppercase;letter-spacing:.08em;cursor:pointer;transition:all .14s
+}
+.wager-btn:hover{transform:translateY(-1px)}
+.wager-btn.safe{background:none;border-color:var(--rule);color:var(--ink-soft)}
+.wager-btn.safe:hover{border-color:var(--ink-soft);color:var(--ink)}
+body.wagering .sheet{background:radial-gradient(90% 45% at 50% 0%, rgba(242,185,60,.16), transparent 68%)}
+.wagerflag{
+  display:none;align-items:center;gap:8px;margin:14px 0 -6px;
+  font-size:.8rem;text-transform:uppercase;letter-spacing:.12em;font-weight:700;color:var(--mark-deep)
+}
+.wagerflag.on{display:flex}
+.wagerflag::before{content:'';width:10px;height:10px;border-radius:50%;background:var(--mark-deep);box-shadow:0 0 0 5px rgba(242,185,60,.25)}
+
+
+
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important}
+  .particle{display:none}
+}
+
+/* ---- integer-drill additions ---- */
+.op{ color:var(--ink-soft); padding:0 .04em }
+.neg{ color:var(--ink) }
+.neg.clear{ margin-right:.18em }
+.bar{ color:var(--mark-deep);font-weight:700;padding:0 .06em }
+.inbars{ color:var(--pen) }
+.line.done .bar, .line.done .inbars, .line.done .op{ color:inherit }
+
+/* word problems and the letter-choice question */
+.story{
+  border-left:2px solid var(--mark-deep); background:rgba(255,215,94,.10);
+  padding:14px clamp(14px,3vw,20px); margin:14px 0 4px; border-radius:0 10px 10px 0;
+  font-size:clamp(1rem,2.4vw,1.15rem); line-height:1.5; color:var(--ink); display:none;
+}
+.story.on{display:block}
+.story b{ font-weight:700 }
+.story .note{
+  display:block;margin-top:8px;font-size:.8rem;text-transform:uppercase;
+  letter-spacing:.08em;color:var(--ink-soft);
+}
+.mcq{ display:inline-flex;align-items:center;gap:.3em;margin-right:1.5em }
+.mcq i{ font-style:normal;font-weight:700;color:var(--ink-soft);font-size:.8em }
+</style>
+</head>
+<body>
+<main class="sheet">
+  <header>
+    <div class="title-wrap">
+      <h1>Integer Operations</h1>
+    </div>
+    <div class="meta">
+      <div>Score<b class="num" id="mScore">0</b></div>
+      <div>Streak<b class="num" id="mStreak">0<span class="combo" id="combo">&times;2</span><span class="shields" id="shields"></span></b></div>
+      <div>Solved<b class="num" id="mCorrect">0 / 24</b></div>
+      <button id="soundBtn" class="ghost-btn" aria-pressed="true">Sound on</button>
+      <button id="themeBtn" class="ghost-btn theme-btn">Toggle Theme</button>
+      <button id="submitEarlyBtn" class="ghost-btn">Submit progress</button>
+    </div>
+  </header>
+
+  <div class="levelbar"><span id="levelFill"></span></div>
+  
+  <div class="bounty-card" id="bountyCard">Daily Bounty: <span id="bountyText">Loading...</span></div>
+
+  <div id="drill-container">
+    <div class="boss-flag" id="bossflag">Challenge Round</div>
+    <p class="prompt" id="prompt">Simplify the highlighted part</p>
+    <div class="story" id="story"></div>
+    <div class="stack" id="stack"></div>
+    <div class="answer">
+      <input type="text" id="entry" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="?">
+      <div class="feedback" id="feedback"></div>
+    </div>
+    <div class="speedbar" id="speedbar"><span></span></div>
+
+    <div class="hint-row">
+      <button id="hintBtn" class="hint-btn">Stuck? Hint</button>
+      <div class="hint-text" id="hintText"></div>
+    </div>
+
+    <p class="pace" id="pace"></p>
+    <p class="nextup" id="nextup"></p>
+    <p class="records" id="records"></p>
+  </div>
+
+  <div class="submit-card" id="submitCard">
+    <h2>24 Completed Problems!</h2>
+    <p>Enter your period and name to submit.</p>
+    <div class="recap" id="recap"></div>
+    <iframe name="hidden_iframe" id="hidden_iframe" style="display:none;" onload="if(submitted){showSubmittedMessage();}"></iframe>
+    <form action="https://docs.google.com/forms/d/e/1FAIpQLSe4_Gnrq1zyrttA3lSgrVBtMkaVaoMim31ByzoH-orxmfDB2A/formResponse" method="POST" target="hidden_iframe" id="gform">
+      <label for="studentPeriod">Period:</label>
+      <input type="number" id="studentPeriod" placeholder="e.g. 3" min="1" max="10" required><br><br>
+      <label for="lastName">Last Name:</label>
+      <input type="text" id="lastName" placeholder="Last name" required><br><br>
+      <label for="firstName">First Name:</label>
+      <input type="text" id="firstName" placeholder="First name" required>
+      <input type="hidden" id="studentName" name="entry.1899284808" value="">
+      <input type="hidden" id="formScore" name="entry.1974610095" value="">
+      <br><br><button type="submit" class="submit-btn">Submit Results</button>
+    </form>
+    <div id="formFeedback" style="margin-top:12px; font-size:1.05rem;"></div>
+    <button id="keepGoingBtn" class="ghost-btn" style="margin-top:18px">Keep drilling</button>
+  </div>
+</main>
+
+<div class="toasts" id="toasts"></div>
+<div class="flash" id="flash"><b><i id="flashKicker">Level up</i><span id="flashText"></span></b></div>
+
+<script>
+const DRILL_NAME = "Integer Operations";
+let submitted = false;
+function showSubmittedMessage() {
+  document.getElementById('formFeedback').innerHTML = '<span style="color:var(--right); font-weight:bold;">Successfully submitted! You may now close this page.</span>';
+  document.getElementById('gform').style.display = 'none';
+}
+
+/* ============================================================
+   Math Engine — Integer Operations
+   Same contract as the absolute-value and order-of-operations
+   drills: makeProblem() returns {start, steps, answer, key},
+   where each step is {before, after, answer, prompt, hint, hint2}
+   and `before` is pre-rendered HTML with the target chunk
+   wrapped in .hl
+   ============================================================ */
+const R    = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+const pick = a => a[R(0, a.length - 1)];
+const coin = (p = 0.5) => Math.random() < p;
+const nz   = (a, b) => { let v = 0; while (v === 0) v = R(a, b); return v; };
+/* a factor worth multiplying by: never 0, 1 or -1 */
+const nzm  = (a, b) => { let v = 0; while (Math.abs(v) < 2) v = R(a, b); return v; };
+const rop  = () => pick(['+', '-']);
+const sgn  = m => coin(0.5) ? m : -m;
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = R(0, i); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+/* ---- expression tree ---- */
+const N    = v            => ({ t:'num', v });
+const PAR  = x            => ({ t:'par', x });
+const ABS  = x            => ({ t:'abs', x });
+const NEG  = x            => ({ t:'neg', x });
+const FRAC = (n, d)       => ({ t:'frac', n, d });
+const PROD = (f, s, pf)   => ({ t:'prod', f, s: s || 'juxt', parenFirst: !!pf });
+const CH   = (terms, ops) => ({ t:'chain', terms, ops });
+/* negative numbers normally get parentheses so nothing reads "+ -7" ... */
+const NUM  = v => v < 0 ? PAR(N(v)) : N(v);
+/* ... but this class writes "+ -7" too, so some terms are built bare on purpose */
+const BARE = v => ({ t:'num', v });
+
+function val(n) {
+  switch (n.t) {
+    case 'num':  return n.v;
+    case 'par':  return val(n.x);
+    case 'abs':  return Math.abs(val(n.x));
+    case 'neg':  return -val(n.x);
+    case 'frac': return val(n.n) / val(n.d);
+    case 'prod': return n.f.reduce((a, f) => a * val(f), 1);
+    case 'chain': {
+      let r = val(n.terms[0]);
+      for (let i = 0; i < n.ops.length; i++) {
+        const t = val(n.terms[i + 1]);
+        r = n.ops[i] === '+' ? r + t : r - t;
+      }
+      return r;
+    }
+  }
+  return 0;
+}
+
+const numLike = n => n.t === 'num' || (n.t === 'par' && n.x.t === 'num');
+
+/* collapse structures that no longer need a step of their own */
+function norm(n) {
+  if (n.t === 'chain' && n.terms.length === 1) return n.terms[0];
+  if (n.t === 'prod'  && n.f.length === 1)     return n.f[0];
+  return n;
+}
+
+/* Does this node print a minus sign as its very first character? A term like
+   that can't follow a "-" operator, or the line reads "- -3(4)". */
+function leadsNegative(n) {
+  switch (n.t) {
+    case 'num':  return n.v < 0;
+    case 'par':  return false;
+    case 'neg':  return true;
+    case 'abs':  return false;
+    case 'frac': return false;
+    case 'prod': return !n.parenFirst && leadsNegative(n.f[0]);
+    case 'chain':return leadsNegative(n.terms[0]);
+  }
+  return false;
+}
+
+/* ============================================================
+   Hint text — one place, so every step of a kind says the same
+   thing no matter which template built it
+   ============================================================ */
+const SAY = {
+  mul:  { hint:  'Same signs give a positive product; different signs give a negative one.',
+          hint2: 'Multiply as if both numbers were positive, then decide the sign: two negatives make a positive, one negative makes it negative.' },
+  mul3: { hint:  'Take the factors two at a time, left to right.',
+          hint2: 'Multiply just the first two. Count negatives as you go — an even number of negative factors ends positive, an odd number ends negative.' },
+  div:  { hint:  'Matching signs give a positive quotient; opposite signs give a negative one.',
+          hint2: 'Divide the two numbers as if both were positive, then attach the sign the same way you would for multiplication.' },
+  add:  { hint:  'Same signs: add and keep the sign. Different signs: subtract the smaller size from the larger and keep the sign of the larger.',
+          hint2: 'Picture a number line. Start at the first number and move right for a positive, left for a negative.' },
+  addNeg:{ hint: 'Adding a negative walks you further down the number line.',
+          hint2: 'Adding a negative is the same as subtracting: a + (-b) becomes a - b.' },
+  sub:  { hint:  'Rewrite the subtraction as adding the opposite, then use the addition rules.',
+          hint2: 'Keep the first number, change the minus to plus, change the sign of the second number, then add.' },
+  subNeg:{ hint: 'Subtracting a negative is the same as adding.',
+          hint2: 'Keep, change, change: keep the first number, change the minus to a plus, change the negative to a positive.' },
+  abs:  { hint:  'Absolute value is distance from zero, so what comes out is never negative.',
+          hint2: 'Finish everything between the bars first, then drop the bars and write the number without its sign.' },
+  outneg:{ hint: 'That minus sits outside everything you just simplified, so it applies to the whole value.',
+          hint2: 'A minus in front flips the sign: a negative value becomes positive, a positive one becomes negative.' },
+  signedMul:{ hint:'The minus in front belongs to the whole product, so carry it into your answer.',
+          hint2: 'Multiply the two numbers first, then flip the sign of that product because it is being subtracted.' },
+  signedDiv:{ hint:'The minus in front belongs to the whole quotient, so carry it into your answer.',
+          hint2: 'Divide first, then flip the sign of that quotient because it is being subtracted.' }
+};
+
+/* ============================================================
+   Finding the next step (leftmost-innermost, children first)
+   ============================================================ */
+function findStep(n) {
+  switch (n.t) {
+    case 'num': return null;
+
+    case 'par': return findStep(n.x);
+
+    case 'neg': {
+      const s = findStep(n.x); if (s) return s;
+      if (numLike(n.x)) return { node: n, result: -val(n.x), kind: 'outneg',
+        prompt: 'Apply the minus out front', hint: SAY.outneg.hint, hint2: SAY.outneg.hint2 };
+      return null;
+    }
+
+    case 'abs': {
+      const s = findStep(n.x); if (s) return s;
+      if (numLike(n.x)) return { node: n, result: Math.abs(val(n.x)), kind: 'abs',
+        prompt: 'Take the absolute value', hint: SAY.abs.hint, hint2: SAY.abs.hint2 };
+      return null;
+    }
+
+    case 'frac': {
+      let s = findStep(n.n); if (s) return s;
+      s = findStep(n.d);     if (s) return s;
+      if (numLike(n.n) && numLike(n.d)) return { node: n, result: val(n.n) / val(n.d), kind: 'div',
+        prompt: 'Divide top by bottom', hint: SAY.div.hint, hint2: SAY.div.hint2 };
+      return null;
+    }
+
+    case 'prod': {
+      for (let i = 0; i < n.f.length; i++) { const s = findStep(n.f[i]); if (s) return s; }
+      if (!n.f.every(numLike)) return null;
+      if (n.f.length > 2) return { node: n, prodPair: true, kind: 'mul',
+        result: val(n.f[0]) * val(n.f[1]),
+        prompt: 'Multiply the first two factors', hint: SAY.mul3.hint, hint2: SAY.mul3.hint2 };
+      return { node: n, result: val(n), kind: 'mul',
+        prompt: 'Multiply', hint: SAY.mul.hint, hint2: SAY.mul.hint2 };
+    }
+
+    case 'chain': {
+      for (let i = 0; i < n.terms.length; i++) {
+        const term = n.terms[i];
+        const s = findStep(term);
+        if (!s) continue;
+        /* A subtracted product owns its minus sign: show "- 2(4)" as one chunk
+           worth -8, rather than asking for 2(4) and losing the sign. */
+        if (i > 0 && n.ops[i - 1] === '-' && s.node === term &&
+            (term.t === 'prod' || term.t === 'frac') && !s.prodPair) {
+          const isDiv = term.t === 'frac';
+          return { node: n, signed: true, index: i, result: -s.result, kind: s.kind,
+            prompt: isDiv ? 'Divide, sign included' : 'Multiply, sign included',
+            hint:  isDiv ? SAY.signedDiv.hint  : SAY.signedMul.hint,
+            hint2: isDiv ? SAY.signedDiv.hint2 : SAY.signedMul.hint2 };
+        }
+        return s;
+      }
+      if (n.terms.length >= 2 && numLike(n.terms[0]) && numLike(n.terms[1])) {
+        const a = val(n.terms[0]), b = val(n.terms[1]), op = n.ops[0];
+        let prompt, say;
+        if (op === '-' && b < 0)      { prompt = 'Subtract a negative'; say = SAY.subNeg; }
+        else if (op === '+' && b < 0) { prompt = 'Add a negative';      say = SAY.addNeg; }
+        else if (op === '-')          { prompt = 'Subtract';            say = SAY.sub; }
+        else                          { prompt = 'Add';                 say = SAY.add; }
+        return { node: n, pair: true, kind: 'sum', result: op === '+' ? a + b : a - b,
+          prompt: prompt, hint: say.hint, hint2: say.hint2 };
+      }
+      return null;
+    }
+  }
+  return null;
+}
+
+/* ============================================================
+   Applying a step
+   ============================================================ */
+function applyStep(n, step) {
+  if (n === step.node) {
+    if (step.pair) {
+      /* The combined value leads the chain now, so it stays bare: "-23 + 4". */
+      return norm(CH([N(step.result)].concat(n.terms.slice(2)), n.ops.slice(1)));
+    }
+    if (step.signed) {
+      const terms = n.terms.slice(), ops = n.ops.slice();
+      terms[step.index] = NUM(step.result);   // parenthesised when negative
+      ops[step.index - 1] = '+';              // the minus moved into the number
+      return norm(CH(terms, ops));
+    }
+    if (step.prodPair) {
+      return norm(PROD([N(step.result)].concat(n.f.slice(2)), n.s, step.result < 0));
+    }
+    return N(step.result);
+  }
+  switch (n.t) {
+    case 'num':  return n;
+    case 'par':  return PAR(applyStep(n.x, step));
+    case 'abs':  return ABS(applyStep(n.x, step));
+    case 'neg':  return NEG(applyStep(n.x, step));
+    case 'frac': return norm(FRAC(applyStep(n.n, step), applyStep(n.d, step)));
+    case 'prod': return norm(PROD(n.f.map(f => applyStep(f, step)), n.s, n.parenFirst));
+    case 'chain': {
+      const terms = n.terms.map((t, i) => {
+        const r = applyStep(t, step);
+        /* A term that just turned negative needs its parentheses back, or the
+           line reads "- -12" instead of "- (-12)". */
+        if (r !== t && r.t === 'num' && r.v < 0 && i > 0) return PAR(r);
+        return r;
+      });
+      return norm(CH(terms, n.ops));
+    }
+  }
+  return n;
+}
+
+/* ============================================================
+   Rendering — markup matches the arcade stylesheet
+   ============================================================ */
+const HL = h => '<span class="hl' + (/class="frac"/.test(h) ? ' tall' : '') + '">' + h + '</span>';
+const joinF = (a, b, s) => s === 'juxt' ? a + b : a + ' <span class="op">&middot;</span> ' + b;
+
+function render(n, hl) {
+  const body = inner(n, hl);
+  if (hl && hl.node === n && !hl.pair && !hl.signed && !hl.prodPair) return HL(body);
+  return body;
+}
+
+function inner(n, hl) {
+  switch (n.t) {
+    case 'num': return String(n.v);
+    case 'par': return '(' + render(n.x, hl) + ')';
+    case 'neg': {
+      const body = (n.x.t === 'num') ? '(' + render(n.x, hl) + ')' : render(n.x, hl);
+      /* The marker bleeds past its own span. When a unary minus sits flush
+         against a highlighted chunk that bleed slides under the sign and makes
+         it look like part of the step being asked for. Open a gap instead. */
+      const cls = body.indexOf('<span class="hl') === 0 ? 'neg clear' : 'neg';
+      return '<span class="' + cls + '">-</span>' + body;
+    }
+    case 'abs':
+      return '<span class="bar">|</span><span class="inbars">' + render(n.x, hl) +
+             '</span><span class="bar">|</span>';
+    case 'frac':
+      return '<span class="frac"><span class="numer">' + render(n.n, hl) +
+             '</span><span class="denom">' + render(n.d, hl) + '</span></span>';
+    case 'prod': {
+      const parts = n.f.map((f, i) => {
+        let h = render(f, hl);
+        if (n.s === 'juxt') {
+          /* Side-by-side only reads as multiplication while each factor after
+             the first stays inside parentheses: 2(3), never 23. */
+          const bare = (f.t === 'num');
+          if (bare && (i > 0 || (f.v < 0 && n.parenFirst))) h = '(' + h + ')';
+        }
+        return h;
+      });
+      if (hl && hl.node === n && hl.prodPair) {
+        let out = HL(joinF(parts[0], parts[1], n.s));
+        for (let i = 2; i < parts.length; i++) out = joinF(out, parts[i], n.s);
+        return out;
+      }
+      return parts.reduce((a, b) => joinF(a, b, n.s));
+    }
+    case 'chain': {
+      const out = [];
+      const pairHl = hl && hl.node === n && hl.pair;
+      if (pairHl) {
+        out.push(HL(render(n.terms[0], hl) + ' <span class="op">' + n.ops[0] + '</span> ' +
+                    render(n.terms[1], hl)));
+        for (let i = 2; i < n.terms.length; i++) {
+          out.push('<span class="op">' + n.ops[i - 1] + '</span>', render(n.terms[i], hl));
+        }
+      } else {
+        const signedAt = (hl && hl.node === n && hl.signed) ? hl.index : -1;
+        out.push(render(n.terms[0], hl));
+        for (let i = 1; i < n.terms.length; i++) {
+          if (i === signedAt) {
+            out.push(HL('<span class="op">' + n.ops[i - 1] + '</span> ' + render(n.terms[i], hl)));
+          } else {
+            out.push('<span class="op">' + n.ops[i - 1] + '</span>', render(n.terms[i], hl));
+          }
+        }
+      }
+      return out.join(' ');
+    }
+  }
+  return '';
+}
+
+/* ============================================================
+   Walking a whole problem
+   ============================================================ */
+function simulate(root) {
+  const steps = []; let cur = root, guard = 0;
+  while (true) {
+    const st = findStep(cur);
+    if (!st) break;
+    if (++guard > 24) return null;
+    if (!Number.isInteger(st.result) || Math.abs(st.result) > 5000) return null;
+    const before = render(cur, st);
+    cur = applyStep(cur, st);
+    const after = render(cur, null);
+    steps.push({ before: before, after: after, answer: st.result, kind: st.kind,
+                 prompt: st.prompt, hint: st.hint, hint2: st.hint2 });
+  }
+  if (!numLike(cur)) return null;
+  return steps;
+}
+
+/* ============================================================
+   Building expressions
+   ============================================================ */
+
+/* Sign shapes worth drilling, mixed on purpose. This class writes both
+   "+ (-5)" and the bare "+ -5", and both show up here, along with the
+   "- (-5)" that the subtraction rules live on. */
+function chainFrom(vals) {
+  const terms = [N(vals[0])], ops = [];
+  for (let i = 1; i < vals.length; i++) {
+    const v = vals[i], r = Math.random();
+    if (v < 0) {
+      if (r < 0.40)      { ops.push('+'); terms.push(PAR(N(v))); }   //  + (-5)
+      else if (r < 0.58) { ops.push('+'); terms.push(BARE(v));   }   //  + -5
+      else               { ops.push('-'); terms.push(N(-v));     }   //  - 5
+    } else {
+      if (r < 0.34)      { ops.push('-'); terms.push(PAR(N(-v))); }  //  - (-5)
+      else               { ops.push('+'); terms.push(N(v));      }   //  + 5
+    }
+  }
+  return CH(terms, ops);
+}
+function randVals(n, lo, hi) {
+  const v = [];
+  for (let i = 0; i < n; i++) v.push(sgn(R(lo, hi)));
+  /* All-positive chains teach nothing here. */
+  if (!v.some(x => x < 0)) v[R(0, n - 1)] = -Math.abs(v[R(0, n - 1)]);
+  return v;
+}
+
+function prodOf(k, lo, hi) {
+  const f = [];
+  for (let i = 0; i < k; i++) f.push(N(sgn(R(lo, hi))));
+  if (!f.some(x => x.v < 0)) f[R(0, k - 1)].v = -f[R(0, k - 1)].v;
+  return PROD(f, 'juxt', f[0].v < 0 && coin(0.55));
+}
+
+/* Glue term nodes together with random +/- operators, fixing up any term that
+   would print a bare minus right after a minus operator. */
+function mixChain(parts) {
+  const terms = [parts[0]], ops = [];
+  for (let i = 1; i < parts.length; i++) {
+    let p = parts[i], op;
+    if (p.t === 'num') {
+      const v = p.v, r = Math.random();
+      if (v < 0) {
+        if (r < 0.40)      { op = '+'; p = PAR(N(v)); }
+        else if (r < 0.58) { op = '+'; p = BARE(v);   }
+        else               { op = '-'; p = N(-v);     }
+      } else {
+        if (r < 0.30)      { op = '-'; p = PAR(N(-v)); }
+        else               { op = '+'; p = N(v);       }
+      }
+    } else {
+      op = rop();
+      if (op === '-' && leadsNegative(p)) {
+        if (p.t === 'prod') p = PROD(p.f, p.s, true);
+        else p = PAR(p);
+      }
+    }
+    ops.push(op); terms.push(p);
+  }
+  return CH(terms, ops);
+}
+
+/* A fraction that comes out whole: (-3)(-4) over (-6) */
+function fracOfProduct(lo, hi) {
+  for (let t = 0; t < 30; t++) {
+    const a = sgn(R(lo, hi)), b = sgn(R(lo, hi)), P = a * b;
+    const ds = [];
+    for (let d = 2; d <= 12; d++) if (P % d === 0 && Math.abs(P / d) <= 60) ds.push(d);
+    if (!ds.length) continue;
+    const d = sgn(pick(ds));
+    return FRAC(PROD([N(a), N(b)], 'juxt', a < 0 && coin(0.6)), coin(0.5) ? N(d) : NUM(d));
+  }
+  return null;
+}
+function fracOfNum(lo, hi) {
+  const d = sgn(R(2, 9)), q = sgn(R(lo, hi));
+  return FRAC(coin(0.5) ? N(q * d) : NUM(q * d), coin(0.5) ? N(d) : NUM(d));
+}
+
+const TEMPLATES = {
+  /* ---- pure adding and subtracting ---- */
+  addSub3()  { return chainFrom(randVals(3, 2, 18)); },
+  addSub4()  { return chainFrom(randVals(4, 2, 16)); },
+  addSub5()  { return chainFrom(randVals(5, 2, 14)); },
+  addSub6()  { return chainFrom(randVals(6, 2, 13)); },
+  addSub8()  { return chainFrom(randVals(8, 2, 11)); },
+  subNegRun() {                                   // -14 - (-9) - 4
+    const terms = [N(sgn(R(4, 18)))], ops = [];
+    const k = R(2, 3);
+    for (let i = 0; i < k; i++) {
+      if (coin(0.6)) { ops.push('-'); terms.push(PAR(N(-R(2, 14)))); }
+      else           { ops.push(rop()); terms.push(N(R(2, 14))); }
+    }
+    return CH(terms, ops);
+  },
+
+  /* ---- multiplying ---- */
+  prod2()    { return prodOf(2, 2, 12); },
+  prod3()    { return prodOf(3, 2, 9); },
+  prod4()    { return prodOf(4, 2, 6); },
+
+  /* ---- multiplying mixed into a sum ---- */
+  mulPlusNum()   { return mixChain([prodOf(2, 2, 12), N(sgn(R(2, 15)))]); },
+  mulPlusTwo()   { return mixChain([prodOf(2, 2, 11), N(sgn(R(2, 12))), N(sgn(R(2, 12)))]); },
+  mulThenChain() { return mixChain([prodOf(2, 2, 9), N(sgn(R(2, 9))), N(sgn(R(2, 9))), N(sgn(R(2, 9)))]); },
+  twoProducts()  { return mixChain([prodOf(2, 2, 10), prodOf(2, 2, 10)]); },
+  twoProductsNum(){ return mixChain([prodOf(2, 2, 10), prodOf(2, 2, 9), N(sgn(R(2, 14)))]); },
+  threeProducts(){ return mixChain([prodOf(2, 2, 8), prodOf(2, 2, 8), prodOf(2, 2, 8)]); },
+  prod3PlusNum() { return mixChain([prodOf(3, 2, 6), N(sgn(R(2, 14)))]); },
+
+  /* ---- dividing ---- */
+  divSimple()    { return fracOfNum(2, 9); },
+  divProduct()   { return fracOfProduct(2, 9); },
+  divPlusNum()   { const f = fracOfNum(2, 9); return f ? mixChain([f, N(sgn(R(2, 14)))]) : null; },
+  divPlusMul()   { const f = fracOfProduct(2, 8); return f ? mixChain([f, prodOf(2, 2, 9)]) : null; },
+  divAndMulNum() { const f = fracOfNum(2, 8); return f ? mixChain([f, prodOf(2, 2, 8), N(sgn(R(2, 12)))]) : null; },
+
+  /* ---- an absolute value used as a factor ---- */
+  prodTimesAbs() {                                // (-2)(3) &middot; |-3 - 3|
+    return PROD([prodOf(2, 2, 7), ABS(chainFrom(randVals(2, 2, 9)))], 'dot');
+  },
+  divPlusProdAbs() {                              // -100/-10 + (-2)(3) &middot; |-3 - 3|
+    const f = fracOfNum(2, 10);
+    return f ? mixChain([f, PROD([prodOf(2, 2, 6), ABS(chainFrom(randVals(2, 2, 8)))], 'dot')]) : null;
+  },
+  prodAbsPlusNum() {
+    return mixChain([PROD([prodOf(2, 2, 6), ABS(chainFrom(randVals(2, 2, 9)))], 'dot'),
+                     N(sgn(R(2, 15)))]);
+  },
+
+  /* ---- a fraction with work on both the top and the bottom ---- */
+  fracCompound() {                                // ((-5)(6) + -5) / (-2 - 5)
+    for (let t = 0; t < 30; t++) {
+      const den = chainFrom(randVals(2, 2, 9)), D = val(den);
+      if (D === 0 || Math.abs(D) > 18) continue;
+      const a = sgn(R(2, 9)), b = sgn(R(2, 9)), q = sgn(R(2, 9));
+      const c = q * D - a * b;
+      if (c === 0 || Math.abs(c) > 20) continue;
+      return FRAC(mixChain([PROD([N(a), N(b)], 'juxt', a < 0), N(c)]), den);
+    }
+    return null;
+  },
+  fracChainOverChain() {                          // (-8 + 3 - 4) / (-2 - 5)
+    for (let t = 0; t < 30; t++) {
+      const den = chainFrom(randVals(2, 2, 9)), D = val(den);
+      if (D === 0 || Math.abs(D) > 15) continue;
+      const q = sgn(R(2, 9)), x = sgn(R(2, 12)), y = q * D - x;
+      if (y === 0 || Math.abs(y) > 20) continue;
+      return FRAC(chainFrom([x, y]), den);
+    }
+    return null;
+  },
+
+  /* ---- absolute value as a term of its own, not just out front ---- */
+  prodMinusAbs() {                                // (-9)(2) - |-11 + 5|
+    return mixChain([prodOf(2, 2, 10), ABS(chainFrom(randVals(2, 2, 13)))]);
+  },
+  numAndAbs() {                                   // -7 + |-3 + 8| - 4
+    return mixChain([N(sgn(R(2, 14))), ABS(chainFrom(randVals(2, 2, 11))), N(sgn(R(2, 12)))]);
+  },
+  absMinusAbs() {                                 // |-4 + 9| - |-6 - 2|
+    return mixChain([ABS(chainFrom(randVals(2, 2, 10))), ABS(chainFrom(randVals(2, 2, 10)))]);
+  },
+
+  /* ---- an absolute value living inside a fraction ---- */
+  fracAbsPlusAbs() {                              // -|-5| / 5 + |-2 + 3|
+    for (let t = 0; t < 30; t++) {
+      const v = sgn(R(2, 12)), ds = [];
+      for (let d = 2; d <= 12; d++) if (Math.abs(v) % d === 0) ds.push(d);
+      if (!ds.length) continue;
+      const d = sgn(pick(ds));
+      const top = coin(0.65) ? NEG(ABS(N(v))) : ABS(N(v));
+      return mixChain([FRAC(top, coin(0.5) ? N(d) : NUM(d)),
+                       ABS(chainFrom(randVals(2, 2, 10)))]);
+    }
+    return null;
+  },
+  fracAbsPlusNum() {                              // -|-12| / 4 + 7
+    for (let t = 0; t < 30; t++) {
+      const v = sgn(R(2, 12)), ds = [];
+      for (let d = 2; d <= 12; d++) if (Math.abs(v) % d === 0) ds.push(d);
+      if (!ds.length) continue;
+      const d = sgn(pick(ds));
+      return mixChain([FRAC(NEG(ABS(N(v))), coin(0.5) ? N(d) : NUM(d)), N(sgn(R(2, 14)))]);
+    }
+    return null;
+  },
+
+  /* ---- absolute value in the mix ---- */
+  absPlusProduct() {                              // -|-5 + 2| + (-3)(-2)
+    const inside = chainFrom(randVals(2, 2, 12));
+    const bars = coin(0.6) ? NEG(ABS(inside)) : ABS(inside);
+    return mixChain([bars, prodOf(2, 2, 9)]);
+  },
+  absPlusNum() {
+    const inside = chainFrom(randVals(R(2, 3), 2, 11));
+    const bars = coin(0.55) ? NEG(ABS(inside)) : ABS(inside);
+    return mixChain([bars, N(sgn(R(2, 15)))]);
+  },
+  absThenTwo() {
+    const inside = chainFrom(randVals(2, 2, 10));
+    return mixChain([NEG(ABS(inside)), prodOf(2, 2, 8), N(sgn(R(2, 12)))]);
+  }
+};
+
+/* ============================================================
+   Word problems — the story types this class gets tested on
+   ============================================================ */
+const NAMES  = ['Mateo', 'Ava', 'Jordan', 'Priya', 'Devin', 'Camila', 'Ethan', 'Nia', 'Luis', 'Harper'];
+const money  = v => '$' + Math.abs(v);
+
+const STORY_IDS = ['weight', 'elevation', 'deeper', 'points', 'temperature',
+                   'money', 'football', 'diver', 'game', 'elevator'];
+const STORIES = [
+  /* animal losing weight, then gaining some back */
+  function () {
+    const animal = pick(['panda', 'tiger', 'sea lion', 'gorilla', 'zebra']);
+    const loss = R(2, 8), weeks = R(5, 12), gain = R(2, 12);
+    return {
+      story: 'The ' + animal + ' at the zoo became ill and lost <b>' + loss + ' pounds every week for ' +
+             weeks + ' weeks</b>. The next week she began to feel better and gained <b>' + gain +
+             ' pounds</b>. Find the <b>change</b> in the ' + animal + '\u2019s weight over these ' +
+             (weeks + 1) + ' weeks.',
+      note: 'Numerical answer only \u2014 no label like "pounds".',
+      root: mixChain([PROD([N(-loss), N(weeks)], 'juxt', coin(0.5)), N(gain)])
+    };
+  },
+  /* two elevations, find the difference */
+  function () {
+    const a = -R(5, 40), b = a - R(10, 60);
+    const hi = pick([['submarine', 'shark'], ['diver', 'shipwreck'], ['sea turtle', 'anglerfish']]);
+    return {
+      story: 'A ' + hi[0] + '\u2019s elevation is <b>' + a + ' feet</b> relative to sea level. A ' + hi[1] +
+             ' is at an elevation of <b>' + b + ' feet</b>. What is the <b>difference</b> in elevation between the ' +
+             hi[0] + ' and the ' + hi[1] + '?',
+      note: 'Numerical answer only \u2014 no label like "feet".',
+      root: CH([N(a), PAR(N(b))], ['-'])
+    };
+  },
+  /* one depth is several times another */
+  function () {
+    const d = R(20, 90), k = R(3, 8);
+    const place = pick([
+      ['The Salton Trough', 'The Dead Sea Depression'],
+      ['Death Valley', 'The Turpan Depression'],
+      ['Lake Eyre', 'The Qattara Depression']
+    ]);
+    return {
+      story: place[0] + ' has an elevation of <b>' + d + ' meters below sea level</b>. ' + place[1] +
+             ' is about <b>' + k + ' times deeper</b>. Find the approximate elevation of ' +
+             place[1].replace(/^The /, 'the ') + '.',
+      note: 'Numerical answer only \u2014 no label like "meters".',
+      root: PROD([N(-d), N(k)], 'juxt', coin(0.5))
+    };
+  },
+  /* race points: wins, deductions, finishing bonus */
+  function () {
+    const who = pick(NAMES), wins = R(2, 4), per = pick([25, 50, 75, 100]);
+    const d1 = R(20, 120), d2 = R(20, 120), d3 = R(20, 120), fin = pick([100, 150, 200, 300]);
+    return {
+      story: who + ' won <b>' + wins + ' races</b> and earned <b>' + per +
+             ' points for each win</b>. During the next race there were deductions of <b>' + d1 + ' points, ' +
+             d2 + ' points, and ' + d3 + ' points</b>, but ' + who + ' earned <b>' + fin +
+             ' points</b> for finishing. How many points does ' + who + ' have now?',
+      note: 'Numerical answer only \u2014 no words or labels.',
+      root: CH([PROD([N(per), N(wins)], 'juxt', false), N(d1), N(d2), N(d3), N(fin)],
+               ['-', '-', '-', '+'])
+    };
+  },
+  /* temperature dropping each hour */
+  function () {
+    const start = sgn(R(2, 15)), drop = R(2, 7), hrs = R(3, 9);
+    return {
+      story: 'At midnight the temperature was <b>' + start + '\u00b0F</b>. It then fell <b>' + drop +
+             ' degrees every hour for ' + hrs + ' hours</b>. What was the temperature after those ' + hrs + ' hours?',
+      note: 'Numerical answer only \u2014 no degree symbol or label.',
+      root: mixChain([N(start), PROD([N(-drop), N(hrs)], 'juxt', true)])
+    };
+  },
+  /* bank account: repeated withdrawals, then a deposit */
+  function () {
+    const who = pick(NAMES), start = R(20, 90), amt = R(5, 25), times = R(3, 6), dep = R(20, 120);
+    return {
+      story: who + ' started the month with <b>' + money(start) + '</b> in an account. ' + who +
+             ' took out <b>' + money(amt) + ' on each of ' + times + ' days</b>, then deposited <b>' +
+             money(dep) + '</b>. What is the balance now?',
+      note: 'Numerical answer only \u2014 no dollar sign.',
+      root: CH([N(start), PROD([N(amt), N(times)], 'juxt', false), N(dep)], ['-', '+'])
+    };
+  },
+  /* football: yards lost and gained */
+  function () {
+    const loss = R(3, 12), plays = R(2, 5), gain = R(5, 30);
+    return {
+      story: 'A football team lost <b>' + loss + ' yards on each of ' + plays +
+             ' plays</b> in a row, then gained <b>' + gain + ' yards</b> on the next play. Find the ' +
+             '<b>total change</b> in the team\u2019s field position.',
+      note: 'Numerical answer only \u2014 no label like "yards".',
+      root: mixChain([PROD([N(-loss), N(plays)], 'juxt', coin(0.5)), N(gain)])
+    };
+  },
+  /* diver descending from a starting depth */
+  function () {
+    const start = -R(5, 25), rate = R(3, 9), mins = R(3, 7), up = R(4, 20);
+    return {
+      story: 'A diver is <b>' + start + ' feet</b> relative to sea level. She descends <b>' + rate +
+             ' feet per minute for ' + mins + ' minutes</b>, then rises <b>' + up +
+             ' feet</b>. What is her elevation now?',
+      note: 'Numerical answer only \u2014 no label like "feet".',
+      root: CH([N(start), PROD([N(rate), N(mins)], 'juxt', false), N(up)], ['-', '+'])
+    };
+  },
+  /* stock or game score falling then rising */
+  function () {
+    const who = pick(NAMES), lose = R(15, 60), rounds = R(2, 5), win = R(20, 150);
+    return {
+      story: who + ' is playing a game and <b>loses ' + lose + ' points in each of ' + rounds +
+             ' rounds</b>, then <b>wins ' + win + ' points</b> in the final round. If ' + who +
+             ' started at <b>0 points</b>, what is the score now?',
+      note: 'Numerical answer only \u2014 no words or labels.',
+      root: mixChain([PROD([N(-lose), N(rounds)], 'juxt', coin(0.5)), N(win)])
+    };
+  },
+  /* mine shaft / elevator levels */
+  function () {
+    const floors = R(3, 9), per = R(4, 12), up = R(5, 30);
+    return {
+      story: 'An elevator starts at ground level (<b>0</b>) and goes down <b>' + per +
+             ' feet for each of ' + floors + ' levels</b> below ground, then comes back up <b>' + up +
+             ' feet</b>. What is its elevation relative to the ground?',
+      note: 'Numerical answer only \u2014 no label like "feet".',
+      root: mixChain([PROD([N(-per), N(floors)], 'juxt', coin(0.5)), N(up)])
+    };
+  }
+];
+
+function makeWordProblem(minSteps, id) {
+  const want = id ? STORY_IDS.indexOf(id) : -1;
+  for (let t = 0; t < 60; t++) {
+    const s = STORIES[want >= 0 ? want : R(0, STORIES.length - 1)]();
+    if (!s || !s.root) continue;
+    const v = val(s.root);
+    if (!Number.isInteger(v) || Math.abs(v) > 2000) continue;
+    const steps = simulate(s.root);
+    if (!steps || steps.length < (minSteps || 2) || steps.length > 6) continue;
+    if (steps.some(x => x.answer === 0)) continue;
+    steps[steps.length - 1].last = true;
+    return { start: render(s.root, null), steps: steps, answer: v, key: 'story',
+             story: s.story, note: s.note, isStory: true };
+  }
+  return null;
+}
+
+/* ============================================================
+   The sign-analysis multiple choice, straight off the test
+   ============================================================ */
+function makeSignChoice() {
+  for (let t = 0; t < 40; t++) {
+    const wantPos = coin(0.55);
+    const a = R(2, 9), b = R(2, 9), P = a * b;
+    const ds = [];
+    for (let d = 2; d <= 12; d++) if (P % d === 0) ds.push(d);
+    if (!ds.length) continue;
+    const c = pick(ds);
+
+    /* Three signs, one per number. An even count of negatives is positive. */
+    const even = [[1,1,1], [-1,-1,1], [-1,1,-1], [1,-1,-1]];
+    const odd  = [[-1,-1,-1], [-1,1,1], [1,-1,1], [1,1,-1]];
+    const rightPool = wantPos ? even : odd;
+    const wrongPool = wantPos ? odd  : even;
+    const right = pick(rightPool);
+    const wrongs = shuffle(wrongPool.slice()).slice(0, 3);
+    const opts = shuffle([{ s: right, ok: true }].concat(wrongs.map(w => ({ s: w, ok: false }))));
+
+    const letters = ['A', 'B', 'C', 'D'];
+    let correct = 'A', chosen = null;
+    const cells = opts.map((o, i) => {
+      const tree = FRAC(PROD([N(a * o.s[0]), N(b * o.s[1])], 'juxt', o.s[0] < 0), NUM(c * o.s[2]));
+      if (o.ok) { correct = letters[i]; chosen = tree; }
+      return '<span class="mcq"><i>' + letters[i] + '</i>' + render(tree, null) + '</span>';
+    });
+
+    const value = val(chosen);
+    if (!Number.isInteger(value)) continue;
+
+    const line = cells.join('');
+    const chosenHTML = render(chosen, null);
+    const steps = [
+      { before: line, after: chosenHTML, answer: correct, text: true,
+        prompt: 'Which one is ' + (wantPos ? 'positive' : 'negative') + '? Type the letter.',
+        hint: 'You do not have to work any of them out. Count how many negative signs each choice has.',
+        hint2: 'Multiplying and dividing follow the same rule: an even number of negative signs gives a positive result, an odd number gives a negative one.' },
+      { before: HL(chosenHTML), after: String(value), answer: value,
+        prompt: 'Now evaluate that one',
+        hint: SAY.div.hint, hint2: 'Multiply the top two numbers first, then divide by the bottom and attach the sign.' }
+    ];
+    return { start: line, steps: steps, answer: value, key: 'signchoice',
+             story: 'Which expression would be evaluated as a <b>' + (wantPos ? 'positive' : 'negative') +
+                    '</b> number? Type the <b>letter</b> \u2014 capitalization does not matter.',
+             note: 'You are not required to show work for this problem.',
+             isChoice: true };
+  }
+  return null;
+}
+
+/* ============================================================
+   Problem selection
+   ============================================================ */
+const TIER_POOL = {
+  1: { keys: ['addSub3', 'addSub4', 'subNegRun', 'prod2', 'prod3', 'prod4', 'divSimple',
+              'mulPlusNum', 'mulPlusTwo', 'twoProducts', 'divProduct', 'divPlusNum',
+              'prod3PlusNum'],
+       minSteps: 1, maxSteps: 3 },
+  2: { keys: ['addSub4', 'addSub5', 'addSub6', 'prod4', 'mulPlusTwo', 'twoProducts',
+              'mulThenChain', 'twoProductsNum', 'prod3PlusNum', 'divPlusMul',
+              'divAndMulNum', 'absPlusNum', 'absPlusProduct', 'prodTimesAbs',
+              'fracChainOverChain', 'fracCompound', 'prodMinusAbs', 'numAndAbs',
+              'absMinusAbs', 'fracAbsPlusNum'],
+       minSteps: 3, maxSteps: 5 },
+  3: { keys: ['addSub6', 'addSub8', 'threeProducts', 'twoProductsNum', 'mulThenChain',
+              'divPlusMul', 'divAndMulNum', 'absPlusProduct', 'absPlusNum', 'absThenTwo',
+              'divPlusProdAbs', 'prodAbsPlusNum', 'fracCompound', 'prodMinusAbs',
+              'absMinusAbs', 'fracAbsPlusAbs', 'numAndAbs'],
+       minSteps: 4, maxSteps: 7 }
+};
+
+/* Every session mixes all three tiers. A student who plays a short session in
+   class and another at home would otherwise only ever meet tier 1, since a
+   hard gate never opens for them. Level shifts the *odds* toward harder
+   problems rather than acting as a gate. */
+const TIER_MIX = [
+  { upTo: 1,        w: [58, 32, 10] },
+  { upTo: 3,        w: [40, 40, 20] },
+  { upTo: 5,        w: [25, 42, 33] },
+  { upTo: Infinity, w: [15, 40, 45] }
+];
+
+/* Word problems and the letter-choice question are on the test, so they show
+   up here at roughly the same share of the round: about 1 in 5 is a story,
+   about 1 in 14 is the sign question. */
+const STORY_RATE  = 0.20;
+const CHOICE_RATE = 0.07;
+
+const RECENT_MAX = 5;
+let recentKeys = [];
+function noteKey(k) { recentKeys.push(k); if (recentKeys.length > RECENT_MAX) recentKeys.shift(); }
+
+/* Left to chance the final answer skews positive. Track the recent run and
+   steer toward whichever sign is underrepresented. */
+const signLog = [];
+function noteSign(v) { signLog.push(v < 0); if (signLog.length > 8) signLog.shift(); }
+function wantNegative() {
+  if (signLog.length < 3) return coin(0.5);
+  return signLog.filter(Boolean).length / signLog.length < 0.5;
+}
+
+/* Same idea for operations: without this, long stretches of pure adding and
+   subtracting show up at low levels and multiplying never gets practiced. */
+const OP_WINDOW = 10;
+const OP_TARGET = { mul: 0.55, div: 0.18 };
+const opLog = [];
+function noteOps(o) { opLog.push(o); if (opLog.length > OP_WINDOW) opLog.shift(); }
+function opDeficit() {
+  if (opLog.length < 4) return null;
+  const rate = k => opLog.filter(o => o[k]).length / opLog.length;
+  if (rate('div') < OP_TARGET.div) return 'div';
+  if (rate('mul') < OP_TARGET.mul) return 'mul';
+  return null;
+}
+
+function poolForLevel(level) {
+  const w = (TIER_MIX.find(r => level <= r.upTo) || TIER_MIX[TIER_MIX.length - 1]).w;
+  const total = w[0] + w[1] + w[2];
+  return function chooseTier() {
+    let r = Math.random() * total, tier = 1;
+    if (r >= w[0]) { r -= w[0]; tier = (r < w[1]) ? 2 : 3; }
+    return tier;
+  };
+}
+
+
+/* ============================================================
+   The round's syllabus
+   A 24-problem round walks the same ground the test does: one slot
+   per question, so nobody finishes a round without having met the
+   fraction-over-a-chain or the letter-choice question. Where a slot
+   lists more than one shape, it picks among them, and the slots are
+   shuffled each round so the order is never memorised.
+   ============================================================ */
+const SYLLABUS = [
+  ['subNegRun'],                                    //  1. -14 - (-9) - 4
+  ['addSub4'],                                      //  2. -4 + (-10) - 14 + 4
+  ['prodMinusAbs'],                                 //  3. (-9)(2) - |-11 + 5|
+  ['addSub3'],                                      //  4. -1 + (-13) - 18
+  ['addSub6'],                                      //  5. 9 - 15 - 3 + 7 - 33 + 9
+  ['subNegRun', 'addSub3'],                         //  6. 18 - (-18) + 12
+  ['divPlusMul'],                                   //  7. -40/-10 + -3(10)
+  ['addSub3', 'addSub4'],                           //  8. -7 + (-8) + 10
+  ['addSub8'],                                      //  9. the long mixed-sign chain
+  ['prod4'],                                        // 10. (-2)(-4)(-3)(3)
+  ['twoProductsNum'],                               // 11. -11(-12) - 2(4) + -6
+  ['divProduct'],                                   // 12. (-5)(-10) / -2
+  ['divPlusNum'],                                   // 13. -24/-3 - (-2)
+  ['mulThenChain'],                                 // 14. 2(-3) - 1 + 6 + 7
+  ['twoProducts', 'threeProducts'],                 // 15. (-10)(-7) + 6(-10) + -10
+  ['choice'],                                       // 16. which one is positive
+  ['absPlusProduct'],                               // 17. -|-5 + 2| + (-3)(-2)
+  ['story:weight'],                                 // 18. the panda
+  ['story:elevation'],                              // 19. submarine and shark
+  ['story:deeper'],                                 // 20. the Salton Trough
+  ['fracAbsPlusAbs'],                               // 21. -|-5|/5 + |-2 + 3|
+  ['story:points'],                                 // 22. Mateo's races
+  ['divPlusProdAbs'],                               // 23. -100/-10 + (-2)(3) . |-3 - 3|
+  ['fracCompound']                                  // 24. ((-5)(6) + -5) / (-2 - 5)
+];
+
+let syllabus = [];
+function resetSyllabus() { syllabus = shuffle(SYLLABUS.slice()); }
+function syllabusFor(i) {
+  if (!syllabus.length) resetSyllabus();
+  return syllabus[i % syllabus.length];
+}
+
+/* Build one specific shape, with only the sanity filters applied. The tier
+   machinery is skipped: the syllabus already decided what this slot is. */
+function buildFrom(key) {
+  for (let attempt = 0; attempt < 400; attempt++) {
+    let root;
+    try { root = TEMPLATES[key](); } catch (e) { continue; }
+    if (!root) continue;
+    const v = val(root);
+    if (!Number.isInteger(v) || Math.abs(v) > 400) continue;
+    const steps = simulate(root);
+    if (!steps || steps.length > 7) continue;
+    if (steps.some(s => s.answer === 0)) continue;
+    if (new Set(steps.map(s => s.answer)).size < steps.length - 1) continue;
+    noteKey(key); noteSign(v);
+    noteOps({ mul: steps.some(s => s.kind === 'mul'), div: steps.some(s => s.kind === 'div') });
+    return { start: render(root, null), steps: steps, answer: v, key: key, tier: 0 };
+  }
+  return null;
+}
+
+function makeProblem(pool, forceHard, forced) {
+  /* The syllabus slot for this problem, when the round is running one. */
+  if (forced && forced.length) {
+    const spec = pick(forced);
+    if (spec === 'choice') {
+      const q = makeSignChoice();
+      if (q) { noteKey(q.key); noteOps({ mul: true, div: true }); return q; }
+    } else if (spec.indexOf('story:') === 0) {
+      const q = makeWordProblem(1, spec.slice(6));
+      if (q) { noteKey(q.key); noteSign(q.answer); noteOps({ mul: true, div: false }); return q; }
+    } else {
+      const p = buildFrom(spec);
+      if (p) return p;
+    }
+    /* If that shape couldn't be built this time, fall through rather than
+       leaving the student staring at an empty screen. */
+  }
+
+  /* Mix in the two special formats before falling through to computation. */
+  if (!forceHard && recentKeys.indexOf('signchoice') === -1 && coin(CHOICE_RATE)) {
+    const q = makeSignChoice(); if (q) { noteKey(q.key); noteOps({ mul: true, div: true }); return q; }
+  }
+  if (recentKeys.indexOf('story') === -1 && coin(forceHard ? STORY_RATE / 2 : STORY_RATE)) {
+    const q = makeWordProblem(forceHard ? 3 : 1);
+    if (q) { noteKey(q.key); noteSign(q.answer); noteOps({ mul: true, div: false }); return q; }
+  }
+
+  const chooseTier = forceHard ? (() => 3) : (typeof pool === 'function' ? pool : (() => 1));
+  const wantNeg = wantNegative();
+  const needOp  = opDeficit();
+
+  for (let attempt = 0; attempt < 600; attempt++) {
+    const tier = chooseTier(), P = TIER_POOL[tier];
+    const key  = pick(P.keys);
+    if (attempt < 450 && recentKeys.indexOf(key) !== -1) continue;
+
+    let root;
+    try { root = TEMPLATES[key](); } catch (e) { continue; }
+    if (!root) continue;
+
+    const v = val(root);
+    if (!Number.isInteger(v) || Math.abs(v) > 400) continue;
+    if (attempt < 450 && (v < 0) !== wantNeg) continue;
+
+    const steps = simulate(root);
+    if (!steps) continue;
+    if (steps.length < P.minSteps || steps.length > P.maxSteps) continue;
+
+    /* A zero line reads as a typo, and repeated lines make the stack look like
+       nothing happened. */
+    if (steps.some(s => s.answer === 0)) continue;
+    if (new Set(steps.map(s => s.answer)).size < steps.length - 1) continue;
+
+    const kinds  = steps.map(s => s.kind);
+    const hasMul = kinds.indexOf('mul') !== -1;
+    const hasDiv = kinds.indexOf('div') !== -1;
+    if (attempt < 450 && needOp === 'div' && !hasDiv) continue;
+    if (attempt < 450 && needOp === 'mul' && !hasMul) continue;
+
+    noteKey(key); noteSign(v); noteOps({ mul: hasMul, div: hasDiv });
+    return { start: render(root, null), steps: steps, answer: v, key: key, tier: tier };
+  }
+
+  /* Last resort so a round never dead-ends. */
+  const fb = CH([N(-14), PAR(N(-9)), N(4)], ['-', '-']);
+  noteOps({ mul: false, div: false });
+  return { start: render(fb, null), steps: simulate(fb), answer: -9, key: 'fallback', tier: 1 };
+}
+
+/* ============================================================
+   Controller & Arcade Progression
+   ============================================================ */
+(function () {
+  const TARGET_CORRECT = 24;
+  const $ = id => document.getElementById(id);
+  const stack = $('stack'), entry = $('entry'), feedback = $('feedback'), prompt = $('prompt');
+
+  const store = {
+    get(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { window.localStorage.setItem(k, v); } catch (e) {} }
+  };
+
+  /* Session & Daily Variables */
+  let problem = null, stepIdx = 0;
+  let correctCount = 0, attemptedCount = 0, finished = false;
+  let score = 0, streak = 0, bestStreak = +(store.get('io_bestStreak') || 0);
+  let bestScore = +(store.get('io_bestScore') || 0);
+  /* Level and XP persist, so a session started in class carries over to one
+     started at home instead of dropping back to Level 1. */
+  let level = Math.max(1, +(store.get('io_level') || 1));
+  let xp = Math.max(0, +(store.get('io_xp') || 0));
+  let isBoss = false, problemMisses = 0, stepStart = 0, endless = false;
+
+  let locked = false, missTimer = null;
+  let fastStreak = 0, noTypoCount = 0, frenzyActive = false;
+
+  /* Streak shields: spent to absorb one mistake.
+     Start with one — otherwise only students who never miss ever earn them,
+     which is exactly backwards from who needs the save. */
+  let shields = 1, cleanRun = 0;
+  const MAX_SHIELDS = 3, CLEAN_PER_SHIELD = 3;
+
+  /* Hints: two per step, and using one marks the problem un-clean. */
+  let hintUsed = false, problemHinted = false, hintLevel = 0;
+
+  /* Pace: score-per-problem curve of your best previous run */
+  let bestPace = [];
+  try { bestPace = JSON.parse(store.get('io_bestPace') || '[]') || []; } catch (e) { bestPace = []; }
+  let runPace = [];
+  let displayScore = 0, odoTimer = null;
+
+  let dailyStreak = +(store.get('io_dailyStreak') || 0);
+  let today = new Date().toDateString();
+  let lastPlay = store.get('io_lastPlayDate');
+  if (lastPlay !== today && lastPlay) {
+     let yesterday = new Date(Date.now() - 86400000).toDateString();
+     dailyStreak = (lastPlay === yesterday) ? dailyStreak + 1 : 1;
+  } else if (!lastPlay) { dailyStreak = 1; }
+  store.set('io_lastPlayDate', today);
+  store.set('io_dailyStreak', dailyStreak);
+
+  // Daily Bounties
+  const bounties = [
+    { text: "Reach a \u00d78 multiplier", check: () => multiplier() >= 8 },
+    { text: "Chain 3 lightning steps in a row", check: () => fastStreak >= 3 },
+    { text: "Clear a Challenge Round", check: () => window._bossSlayed },
+    { text: "Bank all 3 streak shields", check: () => shields >= MAX_SHIELDS },
+    { text: "Solve 5 problems with no hints", check: () => correctCount >= 5 && noTypoCount >= 5 }
+  ];
+  let currentBounty = bounties[Math.floor(Date.now() / 86400000) % bounties.length];
+  $('bountyText').textContent = currentBounty.text;
+
+  let currentThemeIndex = 0;
+  const themes = ['', 'theme-dark', 'theme-neon'];
+
+  const LEVELS = ['Warm-up', 'Steady', 'Sharp', 'Quick', 'Fluent', 'Precise', 'Relentless', 'Untouchable', 'Automatic', 'Legend'];
+  /* Levels pace across several sessions instead of all falling in one.
+     XP is earned at a fraction of score so points can stay big and loud
+     without the rank ladder collapsing. */
+  const xpNeeded = L => 300 + 200 * (L - 1) + 60 * (L - 1) * (L - 1);
+  const XP_RATE = 0.3;
+  const levelName = L => LEVELS[Math.min(L, LEVELS.length) - 1];
+  
+  /* ONE multiplier, shown on screen. Bonuses add into it instead of
+     silently multiplying on top of each other in three different places. */
+  const comboMult = () => Math.min(5, 1 + Math.floor(streak / 3));
+  function multiplier() {
+    let m = comboMult();
+    if (frenzyActive) m += 3;
+    if (isBoss) m += 3;
+    return m;
+  }
+
+  /* Sound setup */
+  let actx = null, soundOn = store.get('io_sound') !== 'off';
+  function tone(freq, dur, type, vol, delay) {
+    if (!soundOn) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      const t0 = actx.currentTime + (delay || 0);
+      const osc = actx.createOscillator(), g = actx.createGain();
+      osc.type = type || 'sine'; osc.frequency.setValueAtTime(freq, t0);
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol || 0.14, t0 + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      osc.connect(g); g.connect(actx.destination); osc.start(t0); osc.stop(t0 + dur + 0.02);
+    } catch (e) {}
+  }
+  const sndRight = () => tone(392 * Math.pow(2, Math.min(streak, 14) / 12), 0.11, 'sine', 0.13);
+  const sndWrong = () => tone(150, 0.16, 'square', 0.07);
+  const sndClear = () => { tone(523, 0.1); tone(784, 0.16, 'sine', 0.13, 0.09); };
+  const sndLevel = () => { tone(523, 0.11); tone(659, 0.11, 'sine', 0.13, 0.1); tone(880, 0.22, 'sine', 0.14, 0.2); };
+  const sndGold  = () => { tone(880, 0.08, 'triangle', 0.1); tone(1175, 0.14, 'triangle', 0.1, 0.07); };
+  const sndBoss  = () => { tone(220, 0.12, 'sawtooth', 0.18); tone(110, 0.25, 'sawtooth', 0.2, 0.1); };
+  const sndFrenzy = () => { tone(400, 0.1); tone(800, 0.15, 'sawtooth', 0.15, 0.1); };
+  const sndSave  = () => tone(900, 0.1, 'square', 0.1);
+  const sndShield = () => { tone(587, 0.09, 'triangle', 0.12); tone(880, 0.18, 'triangle', 0.12, 0.08); };
+  const sndBlock  = () => { tone(300, 0.07, 'square', 0.14); tone(700, 0.2, 'triangle', 0.13, 0.06); };
+  const sndHint   = () => tone(330, 0.14, 'sine', 0.09);
+  /* End-of-round fanfare: rising run into a held major chord.
+     Longer and fuller than sndLevel so finishing the set feels distinct. */
+  const sndVictory = () => {
+    tone(392, 0.14, 'triangle', 0.13, 0.00);
+    tone(523, 0.14, 'triangle', 0.13, 0.13);
+    tone(659, 0.14, 'triangle', 0.13, 0.26);
+    tone(784, 0.32, 'triangle', 0.15, 0.39);
+    tone(1047, 0.75, 'sine', 0.13, 0.62);
+    tone(1319, 0.75, 'sine', 0.10, 0.65);
+    tone(1568, 0.75, 'sine', 0.08, 0.68);
+    tone(2093, 0.28, 'triangle', 0.06, 0.82);
+  };
+
+  /* Visual Juice: Particles */
+  function fireConfetti() {
+    const colors = ['var(--right)', 'var(--mark-deep)', 'var(--pen)', '#fff', '#ff0055'];
+    for(let i=0; i<50; i++) {
+      let p = document.createElement('div');
+      p.className = 'particle';
+      const color = pick(colors);
+      p.style.background = color;
+      p.style.width = Math.random()*10 + 4 + 'px';
+      p.style.height = p.style.width;
+      p.style.left = '50%'; p.style.top = '50%';
+      const angle = Math.random() * Math.PI * 2;
+      const dist = 60 + Math.random() * 220;
+      p.style.setProperty('--tx', `${Math.cos(angle)*dist}px`);
+      p.style.setProperty('--ty', `${Math.sin(angle)*dist}px`);
+      document.body.appendChild(p);
+      setTimeout(() => p.remove(), 1100);
+    }
+  }
+
+  function toast(text, kind) {
+    const el = document.createElement('div'); el.className = 'toast ' + (kind || ''); el.textContent = text;
+    $('toasts').appendChild(el); setTimeout(() => el.classList.add('out'), 900); setTimeout(() => el.remove(), 1300);
+  }
+  function pop(id) { const el = $(id); el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+
+  /* award() now just banks the points it is given. All scaling happens
+     once, at the call site, using multiplier() above. */
+  function award(points, label, kind) {
+    const pts = Math.max(0, Math.floor(points));
+    score += pts; xp += Math.ceil(pts * XP_RATE);
+    toast((pts >= 0 ? '+' : '') + pts + (label ? '  ' + label : ''), kind); pop('mScore');
+    let leveled = false;
+    while (xp >= xpNeeded(level)) { xp -= xpNeeded(level); level++; leveled = true; }
+    store.set('io_level', level); store.set('io_xp', xp);
+    if (leveled) levelUp();
+    stats();
+  }
+
+  function spend(points, label) {
+    score = Math.max(0, score - points);
+    toast('\u2212' + points + (label ? '  ' + label : ''), 'lose');
+    stats();
+  }
+
+  /* Score counts up rather than snapping, so a big award reads as big. */
+  function runOdometer() {
+    if (odoTimer) return;
+    odoTimer = setInterval(() => {
+      const gap = score - displayScore;
+      if (Math.abs(gap) < 1) { displayScore = score; clearInterval(odoTimer); odoTimer = null; }
+      else displayScore += Math.ceil(Math.abs(gap) / 6) * Math.sign(gap);
+      $('mScore').textContent = Math.round(displayScore).toLocaleString();
+    }, 28);
+  }
+
+  function flashBanner(kicker, text) {
+    $('flashKicker').textContent = kicker; $('flashText').textContent = text;
+    const f = $('flash'); f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
+  }
+
+  function levelUp() {
+    sndLevel(); fireConfetti();
+    flashBanner('Level up', 'Harder problems ahead');
+    if (level === 2) toast('Harder problems show up more often now', 'up');
+    if (level === 4) toast('The toughest problems are common from here', 'up');
+    if (level >= 5 && !$('themeBtn').classList.contains('unlocked')) {
+      $('themeBtn').classList.add('unlocked');
+      toast('Themes Unlocked!', 'gold');
+    }
+  }
+
+  function stats() {
+    $('mCorrect').textContent = endless ? String(correctCount) : correctCount + ' / ' + TARGET_CORRECT;
+    runOdometer();
+    $('mStreak').childNodes[0].nodeValue = String(streak);
+
+    const m = multiplier(), combo = $('combo');
+    combo.textContent = '\u00d7' + m;
+    combo.classList.toggle('on', m > 1);
+    combo.classList.toggle('max', m >= 8);
+
+    drawShields();
+
+    $('levelFill').style.width = Math.min(100, (xp / xpNeeded(level)) * 100) + '%';
+
+    drawPace();
+    drawNextUp();
+
+    let streakText = `<span class="daily-streak">&#128293; Day ${dailyStreak}</span> &middot; `;
+    $('records').innerHTML = streakText + 'Best streak <b>' + Math.max(bestStreak, streak) +
+      '</b> &middot; Best score <b>' + Math.max(bestScore, score).toLocaleString() + '</b>';
+  }
+
+  function drawShields() {
+    const box = $('shields');
+    if (box.children.length !== MAX_SHIELDS) {
+      box.innerHTML = '';
+      for (let i = 0; i < MAX_SHIELDS; i++) box.appendChild(Object.assign(document.createElement('i'), { className: 'shield' }));
+    }
+    [...box.children].forEach((el, i) => el.classList.toggle('live', i < shields));
+    box.title = shields + ' streak shield' + (shields === 1 ? '' : 's') + ' \u2014 absorbs a wrong answer';
+  }
+
+  /* Race your own best run, problem by problem. */
+  function drawPace() {
+    const el = $('pace');
+    if (!bestPace.length || correctCount === 0) {
+      el.textContent = bestPace.length ? '' : 'First run \u2014 this one sets the pace to beat.';
+      el.className = 'pace'; return;
+    }
+    const mark = bestPace[Math.min(correctCount, bestPace.length) - 1];
+    if (mark == null) { el.textContent = ''; el.className = 'pace'; return; }
+    const gap = score - mark;
+    if (gap >= 0) { el.textContent = '\u25b2 ' + gap.toLocaleString() + ' ahead of your best run'; el.className = 'pace ahead'; }
+    else { el.textContent = Math.abs(gap).toLocaleString() + ' behind your best run'; el.className = 'pace behind'; }
+  }
+
+  /* Always name the next thing to chase. */
+  function drawNextUp() {
+    const goals = [];
+    if (shields < MAX_SHIELDS) goals.push({ at: CLEAN_PER_SHIELD - cleanRun, txt: 'another streak shield', unit: 'clean solves' });
+    if (!isBoss) { const n = 7 - (correctCount % 7); goals.push({ at: n, txt: 'a Challenge Round', unit: 'solves' }); }
+    goals.sort((a, b) => a.at - b.at);
+    const g = goals.find(x => x.at > 0);
+    $('nextup').innerHTML = g ? 'Next: <b>' + g.at + ' ' + g.unit + '</b> to ' + g.txt : '';
+  }
+  function saveRecords() {
+    if (streak > bestStreak) { bestStreak = streak; store.set('io_bestStreak', bestStreak); }
+    if (score > bestScore) {
+      bestScore = score; store.set('io_bestScore', score);
+      /* Store the score-per-problem curve so the next run has something to race. */
+      store.set('io_bestPace', JSON.stringify(runPace));
+    }
+  }
+
+  function addLine(html, cls) {
+    const d = document.createElement('div'); d.className = 'line ' + (cls || ''); d.innerHTML = html;
+    stack.appendChild(d); return d;
+  }
+  function draw() {
+    stack.innerHTML = ''; const s = problem.steps, upto = Math.min(stepIdx, s.length);
+    for (let i = 0; i < upto; i++) addLine(s[i].before, 'done');
+    let live = (stepIdx < s.length) ? addLine(s[stepIdx].before, 'active') : addLine(s[s.length - 1].after, 'final');
+    live.scrollIntoView({ block: 'nearest' }); if (live.scrollWidth > live.clientWidth) live.scrollLeft = 0;
+    drawStory(); drawPrompt();
+  }
+
+  /* Word problems and the letter-choice question carry text that has to stay
+     readable and wrapped, so it lives above the stack rather than inside it. */
+  function drawStory() {
+    const box = $('story');
+    if (problem && problem.story) {
+      box.innerHTML = problem.story + (problem.note ? '<span class="note">' + problem.note + '</span>' : '');
+      box.classList.add('on');
+    } else { box.innerHTML = ''; box.classList.remove('on'); }
+  }
+
+  /* Each step names the move it wants. "Subtract a negative" teaches something
+     that "simplify the highlighted part" never does. */
+  function drawPrompt() {
+    if (finished || !problem) return;
+    const s = problem.steps[stepIdx];
+    const base = (s && s.prompt) ? s.prompt : 'Simplify the highlighted part';
+    prompt.textContent = isBoss ? 'Challenge Round \u2014 ' + base.charAt(0).toLowerCase() + base.slice(1) : base;
+  }
+  function startStepClock() {
+    stepStart = Date.now(); const bar = $('speedbar');
+    bar.classList.remove('run'); void bar.offsetWidth; bar.classList.add('run');
+  }
+
+  function showSubmitCard(completed) {
+    $('drill-container').style.display = 'none'; $('submitCard').style.display = 'block';
+    const isPB = score > bestScore;
+    $('submitCard').querySelector('h2').textContent = completed
+      ? 'Round complete \u2014 ' + correctCount + ' problems solved'
+      : correctCount + ' problems solved';
+    $('submitCard').querySelector('p').textContent =
+      'Enter your period and name to submit.';
+
+    $('recap').innerHTML =
+      '<div>Score<b class="' + (isPB ? 'pb' : '') + '">' + score.toLocaleString() + '</b></div>' +
+      '<div>Longest streak<b>' + Math.max(bestStreak, streak) + '</b></div>' +
+      '<div>Clean solves<b>' + noTypoCount + ' / ' + correctCount + '</b></div>';
+
+    /* Finishing the full round earns the fanfare. Submitting partway doesn't. */
+    if (completed) {
+      sndVictory(); fireConfetti();
+      setTimeout(fireConfetti, 260);
+      flashBanner('Round complete', correctCount + ' solved');
+      if (isPB) setTimeout(() => toast('New personal best!', 'gold'), 500);
+    } else if (isPB) { fireConfetti(); sndLevel(); }
+
+    $('keepGoingBtn').textContent = 'Keep drilling';
+
+    $('formScore').value = correctCount; saveRecords();
+  }
+
+  function checkBadges() {
+    if (currentBounty.check()) {
+      toast('Daily Bounty Completed!', 'gold');
+      award(250, 'Bounty Bonus', 'gold');
+      currentBounty.check = () => false;   // only once per session
+    }
+  }
+
+  function load() {
+    if (!endless && correctCount >= TARGET_CORRECT) { showSubmitCard(true); return; }
+
+    // Boss every 7. Rarer than before so it still registers as an event.
+    isBoss = (correctCount > 0 && correctCount % 7 === 0);
+    
+    /* Inside a round, each problem comes from its syllabus slot; the endless
+       run afterwards goes back to drawing from the level's pool. */
+    const p = makeProblem(poolForLevel(level), isBoss, endless ? null : syllabusFor(correctCount));
+    if (!p) { feedback.className = 'feedback err'; feedback.textContent = 'Could not build a problem. Press Enter to retry.'; return; }
+    noteKey(p.key);
+    clearMissTimer(); problem = p; stepIdx = 0; finished = false; problemMisses = 0; locked = false;
+    problemHinted = false; resetHintUI();
+
+    $('bossflag').classList.toggle('on', isBoss);
+    document.body.classList.toggle('boss-mode', isBoss);
+    
+    if (isBoss) { sndBoss(); toast('CHALLENGE ROUND', 'up'); }
+    
+    entry.value = ''; entry.className = ''; entry.disabled = false;
+    feedback.className = 'feedback'; feedback.textContent = '';
+    draw(); stats(); 
+
+    startStepClock(); entry.focus();
+  }
+
+  function finish() {
+    finished = true; draw(); attemptedCount++; correctCount++; $('speedbar').classList.remove('run');
+    if (problemMisses === 0) noTypoCount++;
+    if (isBoss) window._bossSlayed = true;
+    
+    const clean = (problemMisses === 0 && !problemHinted);
+    let base = isBoss ? 60 : 20, label = isBoss ? 'challenge cleared!' : 'solved';
+    if (clean) { base += 20; label = isBoss ? 'perfect challenge!' : 'clean solve'; }
+
+    let bonus = base * multiplier();
+    /* Daily streak pays a flat bonus instead of multiplying everything else. */
+    if (dailyStreak > 1) bonus += Math.min(dailyStreak, 10) * 5;
+
+    /* Clean solves bank streak shields. */
+    if (clean) {
+      cleanRun++;
+      if (cleanRun >= CLEAN_PER_SHIELD && shields < MAX_SHIELDS) {
+        cleanRun = 0; shields++; sndShield(); toast('Streak shield earned', 'up');
+      }
+    } else cleanRun = 0;
+
+    award(bonus, label, isBoss ? 'gold' : ''); sndClear();
+    runPace.push(score);
+    saveRecords(); checkBadges();
+    
+    feedback.className = 'feedback win'; feedback.textContent = 'Solved. Next one coming up\u2026';
+    stats(); entry.value = ''; entry.className = ''; entry.disabled = true; prompt.textContent = 'Solved';
+    $('story').classList.remove('on');
+    setTimeout(load, 750);
+  }
+
+  const tidy = v => v.replace(/[\u2212\u2013\u2014]/g, '-').replace(/\s/g, '');
+
+  function stepSolved(step) {
+    const elapsed = (Date.now() - stepStart) / 1000; streak++;
+    let base = isBoss ? 25 : 10, tag = '';
+    if (elapsed <= 2.5) {
+      base += 15; tag = 'blazing'; fastStreak++;
+      if (fastStreak === 3 && !frenzyActive) {
+        frenzyActive = true; sndFrenzy();
+        document.body.classList.add('frenzy');
+        toast('FRENZY OVERDRIVE \u00b7 +3 multiplier', 'gold');
+        setTimeout(() => { frenzyActive = false; document.body.classList.remove('frenzy'); stats(); }, 8000);
+      }
+    } else if (elapsed <= 5.0) { base += 7; tag = 'fast'; fastStreak = 0; }
+    else { fastStreak = 0; }
+
+    const m = multiplier();
+    let pts = base * m;
+    if (hintUsed) { pts = Math.floor(pts * 0.5); tag = tag ? tag + ' \u00b7 hinted' : 'hinted'; }
+    if (m > 1) tag = tag ? tag + ' \u00d7' + m : '\u00d7' + m;
+
+    sndRight(); pop('mStreak'); award(pts, tag, isBoss ? 'gold' : '');
+    if (streak > bestStreak) { bestStreak = streak; store.set('io_bestStreak', streak); }
+  }
+
+  function check(force) {
+    if (finished || locked || !problem) return;
+    const step = problem.steps[stepIdx];
+    /* The letter-choice step takes A-D in either case; every other step is a
+       signed number, where a leading + is accepted but not required. */
+    const rawVal = step.text ? tidy(entry.value).toUpperCase() : tidy(entry.value);
+    entry.classList.remove('ok', 'no');
+    if (rawVal === '') { feedback.textContent = ''; feedback.className = 'feedback'; return; }
+
+    const isMatch = (rawVal === String(step.answer) || rawVal === '+' + step.answer);
+    if (isMatch) {
+      if (missTimer && !force) { toast('SAVED!', 'gold'); sndSave(); }
+      clearMissTimer(); entry.classList.add('ok'); feedback.className = 'feedback win'; feedback.textContent = 'Correct.';
+      stepSolved(step); locked = true;
+      setTimeout(() => {
+        locked = false; stepIdx++; entry.value = ''; entry.className = ''; feedback.textContent = ''; feedback.className = 'feedback';
+        if (stepIdx >= problem.steps.length) finish(); else { resetHintUI(); draw(); startStepClock(); entry.focus(); }
+      }, 300);
+      return;
+    }
+    
+    const expectedLen = String(step.answer).length;
+    if (rawVal.length >= expectedLen || force) {
+      entry.classList.add('no'); feedback.className = 'feedback err'; feedback.textContent = 'Not that one. Try again.';
+      if (force) breakStreak(); else if (!missTimer) missTimer = setTimeout(breakStreak, 1000);
+    } else { clearMissTimer(); feedback.textContent = ''; feedback.className = 'feedback'; }
+  }
+
+  /* Two tiers of hint, both written by the step solver: the first names the
+     rule in play, the second walks the method. Neither states the answer.
+     Being stuck with no way forward is the main reason a drill gets abandoned. */
+  function buildHint(step, tier) {
+    if (tier === 2) return step.hint2 || step.hint || 'Simplify just the highlighted piece.';
+    const base = step.hint || 'Simplify just the highlighted piece.';
+    if (step.text) return base;
+    const v = step.answer, digits = String(Math.abs(v)).length;
+    return base + ' The result is <b>' + (v < 0 ? 'negative' : 'positive') +
+      '</b> and has <b>' + digits + (digits > 1 ? ' digits' : ' digit') + '</b>.';
+  }
+
+  function resetHintUI() {
+    hintUsed = false; hintLevel = 0;
+    $('hintText').innerHTML = '';
+    const b = $('hintBtn');
+    b.disabled = false; b.textContent = 'Stuck? Hint';
+  }
+
+  $('hintBtn').addEventListener('click', () => {
+    if (finished || locked || !problem || hintLevel >= 2) return;
+    hintLevel++; hintUsed = true; problemHinted = true; sndHint();
+    $('hintText').innerHTML = buildHint(problem.steps[stepIdx], hintLevel);
+    if (hintLevel >= 2) { $('hintBtn').disabled = true; $('hintBtn').textContent = 'Hints used'; }
+    else $('hintBtn').textContent = 'Another hint';
+    entry.focus();
+  });
+
+  function clearMissTimer() { if (missTimer) { clearTimeout(missTimer); missTimer = null; } }
+  
+  function breakStreak() {
+    clearMissTimer();
+    if (problemMisses === 0) {
+      /* A shield absorbs the hit, but only when there's a streak worth saving. */
+      if (shields > 0 && streak >= 3) {
+        shields--; cleanRun = 0; sndBlock();
+        const live = $('shields').querySelectorAll('.shield.live');
+        const el = live[live.length - 1];
+        if (el) { el.classList.add('spend'); setTimeout(() => el.classList.remove('spend'), 520); }
+        toast('Shield held your \u00d7' + multiplier() + ' streak', 'gold');
+        feedback.className = 'feedback'; feedback.textContent = 'Shield absorbed that one. Streak intact \u2014 try again.';
+        stats(); problemMisses++; return;
+      }
+
+      sndWrong(); shakeDrill();
+      if (streak >= 3) toast('Streak lost \u2014 was ' + streak, 'lose');
+      saveRecords(); streak = 0; fastStreak = 0; cleanRun = 0;
+      frenzyActive = false; document.body.classList.remove('frenzy');
+      stats();
+    }
+    problemMisses++;
+  }
+
+  function shakeDrill() {
+    $('drill-container').classList.add('shake');
+    setTimeout(() => $('drill-container').classList.remove('shake'), 400);
+  }
+
+  entry.addEventListener('input', () => check(false));
+  entry.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (finished) load(); else check(true); } });
+  
+  $('gform').addEventListener('submit', () => {
+    /* Order: period, last name, first name, clean solves. Rebuilt from the
+       separate fields each time, so a retry never stacks the text twice. */
+    $('studentName').value =
+      'Period ' + $('studentPeriod').value.trim() +
+      ' \u2014 ' + $('lastName').value.trim() +
+      ' \u2014 ' + $('firstName').value.trim() +
+      ' \u2014 ' + noTypoCount + ' clean solves' +
+      ' \u2014 ' + DRILL_NAME;
+    submitted = true;
+  });
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { entry.value = ''; check(false); entry.focus(); }
+  });
+  
+  $('soundBtn').addEventListener('click', () => {
+    soundOn = !soundOn; store.set('io_sound', soundOn ? 'on' : 'off');
+    $('soundBtn').textContent = soundOn ? 'Sound on' : 'Sound off';
+    $('soundBtn').setAttribute('aria-pressed', String(soundOn));
+    if (soundOn) sndRight(); entry.focus();
+  });
+
+  $('themeBtn').addEventListener('click', () => {
+    currentThemeIndex = (currentThemeIndex + 1) % themes.length;
+    document.body.className = themes[currentThemeIndex];
+    if(frenzyActive) document.body.classList.add('frenzy');
+    if(isBoss) document.body.classList.add('boss-mode');
+  });
+
+  $('submitEarlyBtn').addEventListener('click', () => { if (correctCount > 0) showSubmitCard(false); else toast('Solve at least one problem first', 'lose'); });
+  $('keepGoingBtn').addEventListener('click', () => { endless = true; $('submitCard').style.display = 'none'; $('drill-container').style.display = 'block'; load(); });
+
+  $('soundBtn').textContent = soundOn ? 'Sound on' : 'Sound off';
+  resetSyllabus();
+  load();
+})();
+</script>
+</body>
+</html>
